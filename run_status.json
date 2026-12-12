@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "run_id": "daily-20261211T151121",
+  "run_id": "daily-20261212T093310",
   "component": "conversao_time",
   "status": "UPDATED",
   "core_status": "PUBLISHED",
   "optional_status": "OK",
   "source": "datalake",
-  "as_of": "2026-12-11",
-  "generated_at": "2026-12-11T15:45:02-03:00",
+  "as_of": "2026-12-12",
+  "generated_at": "2026-12-12T10:09:23-03:00",
   "warnings": []
 }
