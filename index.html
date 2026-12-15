@@ -499,7 +499,11 @@ let CORR_SLA_CONV=null;
 let CORR_SLA_CONV_PARTIAL=null;
 const CORR_SLA_CONV_BY_GESTAO={};
 RAW.forEach(function(r){if(r[C.AREA]==='BOAS VINDAS')r[C.AREA]='NACIONAL';});  // Boas Vindas faz parte da área NACIONAL
-const MESNOME={1:'Jan',2:'Fev',3:'Mar',4:'Abr',5:'Mai',6:'Jun',7:'Jul',8:'Ago',9:'Set',10:'Out',11:'Nov',12:'Dez'};
+const MESNOME={1:'Jan',2:'Fev',3:'Mar',4:'Abr',5:'Mai',6:'Jun',7:'Jul',8:'Ago',9:'Set',10:'Out',11:'Nov',12:'Dez'}; /* VIRADA_ANO_2027 */
+// meses em sequencia desde jan/2026: 13 = Jan/27, 14 = Fev/27...
+for(var _mk=13;_mk<=60;_mk++)MESNOME[_mk]=MESNOME[(_mk-1)%12+1]+'/'+String(2026+Math.floor((_mk-1)/12)).slice(-2);
+function _mesAM(mm){mm=+mm;return (2026+Math.floor((mm-1)/12))*100+((mm-1)%12+1);}   // 13 -> 202701
+function _mesISO(mm){var k=String(_mesAM(mm));return k.slice(0,4)+'-'+k.slice(4);}
 let MES_FIM=6;
 const ORD_FAIXA=['00 a 03 M','04 a 06 M','07 a 09 M','10 A 12 M','> 12M','N/D'];
 const ACC='#0072ce', GRN='#16a34a', AMB='#d97706';
@@ -603,7 +607,7 @@ function syncSel(id){
 }
 function _applyDefaultMonth(){
   var f=FILTERS.find(function(x){return x.id==='f_mes';}),el=document.getElementById('f_mes');if(!f||!el)return;
-  var vals=Array.from(el.querySelectorAll('.ms-pop input[value]')).map(function(c){return +c.value;}).sort(function(a,b){return a-b;}),p=String(REF_DATE||'').match(/^(\d{1,2})\/(\d{1,2})\/\d{4}$/),mm=p?+p[2]:+MES_FIM;
+  var vals=Array.from(el.querySelectorAll('.ms-pop input[value]')).map(function(c){return +c.value;}).sort(function(a,b){return a-b;}),p=refParts(),mm=p?p.mo:+MES_FIM;
   if(vals.indexOf(mm)<0)mm=vals.length?vals[vals.length-1]:null;
   el.querySelectorAll('.ms-pop input[type=checkbox]').forEach(function(c){c.checked=mm!=null&&c.value===String(mm);});
   var all=el.querySelector('.ms-all input');if(all)all.checked=false;
@@ -780,7 +784,7 @@ function refProration(){
   _REFFAC=f;return f;
 }
 // REF_DATE em partes {d, mo, y}. Base da proração por dia.
-function refParts(){var m=(typeof REF_DATE==='string'?REF_DATE:'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?{d:+m[1],mo:+m[2],y:+m[3]}:null;}
+function refParts(){var m=(typeof REF_DATE==='string'?REF_DATE:'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?{d:+m[1],mo:(+m[3]-2026)*12+ +m[2],y:2026}:null;}
 // Meses efetivamente selecionados (ou todos presentes na base se nenhum filtro).
 function selectedMonths(){var sel=null;try{FILTERS.forEach(function(x){if(x.col===C.MES)sel=x.sel;});}catch(e){}
   if(sel&&sel.size>0)return Array.from(sel).map(Number);
@@ -871,7 +875,7 @@ function qvAfastBadges(nome){
   var vig=+QUARTIL_FORA.vig||0,mn=Math.min.apply(null,ms),mx=Math.max.apply(null,ms);
   if(mx<vig)return [];
   var rp=(typeof refParts==='function')?refParts():null,y=rp?rp.y:2026;
-  var ini=y+'-'+('0'+mn).slice(-2)+'-01',fim=y+'-'+('0'+mx).slice(-2)+'-'+('0'+new Date(y,mx,0).getDate()).slice(-2);
+  var ini=_mesISO(mn)+'-01',fim=_mesISO(mx)+'-'+('0'+new Date(y,mx,0).getDate()).slice(-2);
   return lst.filter(function(x){return !x.i||(x.i<=fim&&(!x.f||x.f>=ini));});
 }
 // Vendedoras ADMINISTRATIVAS (David 03/08/2026): tem calculo proprio, entao ficam FORA do quartil e
@@ -1629,8 +1633,8 @@ function _tipoFill(tableId,rows){
 var LEAD_PERIOD=null,_LEADS_MONTHLY_CACHE=null,_LEADS_DAILY_PAYLOAD=null,_LEADS_DAILY_PROMISE=null;
 function _leadDateKey(s){var m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?(+m[1]*10000 + +m[2]*100 + +m[3]):null;}
 function _leadDayActive(){return !!(LEAD_PERIOD&&LEAD_PERIOD.from&&LEAD_PERIOD.to);}
-function _leadDayOk(mm,dd){if(!_leadDayActive())return true;var y=(refParts()||{y:2026}).y,k=y*10000+(+mm)*100+(+dd);return k>=LEAD_PERIOD.from&&k<=LEAD_PERIOD.to;}
-function _leadMonthOk(mm){if(!_leadDayActive())return true;var y=(refParts()||{y:2026}).y,a=y*10000+(+mm)*100+1,b=y*10000+(+mm)*100+31;return b>=LEAD_PERIOD.from&&a<=LEAD_PERIOD.to;}
+function _leadDayOk(mm,dd){if(!_leadDayActive())return true;var k=_mesAM(mm)*100+(+dd);return k>=LEAD_PERIOD.from&&k<=LEAD_PERIOD.to;}
+function _leadMonthOk(mm){if(!_leadDayActive())return true;var a=_mesAM(mm)*100+1,b=_mesAM(mm)*100+31;return b>=LEAD_PERIOD.from&&a<=LEAD_PERIOD.to;}
 function _leadRows(cross){
   if(!_leadDayActive())return cross?filtered():filteredWho();
   var mf=FILTERS.find(function(f){return f.id==='f_mes';}),saved=mf?mf.sel:null,rows;
@@ -1664,8 +1668,8 @@ async function _refreshLeadPeriod(){
   finally{_leadSetLoading(false);}
 }
 function applyLeadPeriod(){
-  var a=document.getElementById('lead_day_from').value,b=document.getElementById('lead_day_to').value,ka=_leadDateKey(a),kb=_leadDateKey(b),y=(refParts()||{y:2026}).y;
-  if(!ka||!kb){alert('Preencha as datas De e Até.');return;}if(ka>kb){alert('A data De não pode ser maior que Até.');return;}if(Math.floor(ka/10000)!==y||Math.floor(kb/10000)!==y){alert('Selecione datas de '+y+'.');return;}
+  var a=document.getElementById('lead_day_from').value,b=document.getElementById('lead_day_to').value,ka=_leadDateKey(a),kb=_leadDateKey(b),y=Math.floor(_mesAM((refParts()||{mo:12}).mo)/100);
+  if(!ka||!kb){alert('Preencha as datas De e Até.');return;}if(ka>kb){alert('A data De não pode ser maior que Até.');return;}if(Math.floor(ka/10000)<2026||Math.floor(kb/10000)>y){alert('Selecione datas de '+(y>2026?'2026 a ':'')+y+'.');return;}
   LEAD_PERIOD={from:ka,to:kb};_refreshLeadPeriod();
 }
 function clearLeadPeriod(){document.getElementById('lead_day_from').value='';document.getElementById('lead_day_to').value='';LEAD_PERIOD=null;_refreshLeadPeriod();}
@@ -2152,7 +2156,7 @@ function downloadExtratoCSV(){
   var L=[];
   L.push(esc('Extrato do Vendedor')+sep+esc(nome));
   var mSel=null;try{FILTERS.forEach(function(f){if(f.col===C.MES)mSel=f.sel;});}catch(e){}
-  var mesLbl=(mSel&&mSel.size)?Array.from(mSel).sort().map(function(m){return MESNOME[m]||m;}).join(', '):'Todos';
+  var mesLbl=(mSel&&mSel.size)?Array.from(mSel).sort(function(a,b){return a-b;}).map(function(m){return MESNOME[m]||m;}).join(', '):'Todos';
   var sSel=null;try{FILTERS.forEach(function(f){if(f.col===C.STATUS)sSel=f.sel;});}catch(e){}
   var stLbl=(sSel&&sSel.size)?Array.from(sSel).join(', '):'Todos';
   L.push(esc('Filtros: Mês='+mesLbl+' | Status='+stLbl));
@@ -3303,7 +3307,7 @@ function downloadResumoCSV(){
             'Leads','Leads produtivos','Vidas','Vidas ligadas','% ligadas','Conversão %','SLA <=2min %',
             'At. Volume %','At. Conversão-chave %','At. Principal %','At. Demais fila %'];
   var mSel=null;try{FILTERS.forEach(function(f){if(f.col===C.MES)mSel=f.sel;});}catch(e){}
-  var mesLbl=(mSel&&mSel.size)?Array.from(mSel).sort().map(function(m){return MESNOME[m]||m;}).join(', '):'Todos';
+  var mesLbl=(mSel&&mSel.size)?Array.from(mSel).sort(function(a,b){return a-b;}).map(function(m){return MESNOME[m]||m;}).join(', '):'Todos';
   var L=[];
   L.push(esc('Resumo por Vendedor (auditoria) — Ver por: '+ent+' | Mês: '+mesLbl+' | meta de volume (prorrateada): '+Math.round(S.volTgt||0)+' vidas'));
   L.push('');
